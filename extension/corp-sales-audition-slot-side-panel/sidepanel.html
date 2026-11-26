@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>體驗課空位查詢</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div id="app">
+    <div id="fixedArea">
+      <header>
+        <h1>體驗課空位查詢</h1>
+        <span id="rangeLabel" class="muted"></span>
+      </header>
+
+      <div class="field">
+        <label for="courseType">體驗課程類型 <span class="req">*</span></label>
+        <select id="courseType">
+          <option value="">載入課程類型中…</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label>星期 <span class="req">*</span></label>
+          <span class="quick">
+            <button type="button" class="link" id="weekdayAll">全選</button>
+            <span class="dot">·</span>
+            <button type="button" class="link" id="weekdayNone">全不選</button>
+          </span>
+        </div>
+        <div class="chips" id="weekdays"></div>
+      </div>
+
+      <div class="field">
+        <label>需求人數 <span class="req">*</span></label>
+        <div class="chips" id="needs"></div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="queryBtn" class="primary">查詢</button>
+        <button type="button" id="resetBtn">重設</button>
+      </div>
+
+      <div class="result-title">
+        <span>查詢結果 <span id="resultCount"></span></span>
+        <span id="resultStatus" class="muted small"></span>
+      </div>
+      <div id="resultHead" class="row head hidden">
+        <span>日期</span>
+        <span>時段</span>
+        <span>教室</span>
+        <span class="right">目前/容量</span>
+        <span class="right">剩餘</span>
+      </div>
+    </div>
+
+    <div id="resultList"></div>
+  </div>
+
+  <script src="parser.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
