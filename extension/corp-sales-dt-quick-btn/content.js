@@ -110,6 +110,39 @@
     setTimeout(() => observer.disconnect(), 8000);
   }
 
+  function findDtLink(row) {
+    return Array.from(row.querySelectorAll('.dropdown-menu a')).find(
+      a => a.textContent.trim() === '轉為雙師班學生'
+    ) || null;
+  }
+
+  // 選單已載入就直接回傳連結；否則點開 ▾ 觸發載入，等連結出現（逾時回傳 null）
+  function openMenuAndFindDtLink(row, timeout = 5000) {
+    const existing = findDtLink(row);
+    if (existing) return Promise.resolve(existing);
+
+    const toggle = row.querySelector('.dropdown .dropdown-toggle');
+    if (!toggle) return Promise.resolve(null);
+
+    return new Promise(resolve => {
+      let done = false;
+      const finish = link => {
+        if (done) return;
+        done = true;
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve(link);
+      };
+      const observer = new MutationObserver(() => {
+        const link = findDtLink(row);
+        if (link) finish(link);
+      });
+      observer.observe(row, { childList: true, subtree: true });
+      const timer = setTimeout(() => finish(findDtLink(row)), timeout);
+      toggle.click();
+    });
+  }
+
   function injectButtonForFrame(frame) {
     // 紅色按鈕（corp-sales-noanswer-btn）現在注入在 frame 所在的 <td>，不在 frame 內部，
     // 「已注入」判斷與「等紅色按鈕就緒」判斷都要比照掃 td，不能再掃 frame。
@@ -121,10 +154,10 @@
     const row = frame.closest('tr.potential-student');
     if (!row) return;
 
-    const dtLink = Array.from(row.querySelectorAll('a')).find(
-      a => a.textContent.trim() === '轉為雙師班學生'
-    );
-    if (!dtLink) return;
+    // 每列的動作選單改由 Stimulus controller（potential-students--actions-menu）
+    // 在點開 ▾ 時才載入，頁面載入時選單是空的，找不到「轉為雙師班學生」連結。
+    // 所以只要確認有這個選單就注入按鈕，連結等點擊時再去打開選單取得。
+    if (!row.querySelector('.dropdown .dropdown-toggle')) return;
 
     const sep = document.createElement('span');
     sep.className = 'material-icons oa-notracing-sep';
@@ -135,9 +168,23 @@
     btn.className = 'oa-dt-quick-btn';
     btn.innerHTML = '<span class="material-icons">how_to_reg</span><span>轉雙師班</span>';
 
-    btn.addEventListener('click', () => {
-      dtLink.click();
-      waitForModalAndFill();
+    btn.addEventListener('click', async () => {
+      // 點擊當下再找 row：Turbo 可能已經把整列換掉
+      const currentRow = btn.closest('tr.potential-student');
+      if (!currentRow || btn.disabled) return;
+
+      btn.disabled = true;
+      try {
+        const dtLink = await openMenuAndFindDtLink(currentRow);
+        if (!dtLink) {
+          alert('找不到「轉為雙師班學生」選項，動作選單可能載入失敗，請手動點開 ▾ 再試一次。');
+          return;
+        }
+        waitForModalAndFill();
+        dtLink.click();
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     // append 到 td 尾端：紅色按鈕已經在 td 裡（上面的 guard 已確認），
