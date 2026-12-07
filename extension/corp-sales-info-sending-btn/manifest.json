@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OA Corp Sales：課程資訊快速發送按鈕",
-  "version": "1.0",
+  "version": "1.1",
   "description": "(corp-sales-info-sending-btn) 在銷售頁面注入課程資訊快速發送按鈕",
   "content_scripts": [
     {

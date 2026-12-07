@@ -41,3 +41,10 @@
   transform: none !important;
   box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important;
 }
+
+.oa-info-btn.is-error {
+  background-color: #e74c3c !important;
+  pointer-events: none !important;
+  transform: none !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important;
+}
