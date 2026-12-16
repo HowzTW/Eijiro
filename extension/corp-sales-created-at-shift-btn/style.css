@@ -1,0 +1,201 @@
+/* ── 右上角膠囊容器（樣式對齊 corp-sales-40sec-alert 的「提醒間隔」） ── */
+.oa-shift-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  position: fixed;
+  top: 12px; /* 實際位置由 content.js 依「提醒間隔」是否存在調整 */
+  right: 16px;
+  z-index: 9998;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  padding: 5px 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.oa-shift-label {
+  font-size: 13px;
+  color: #bbb;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.oa-shift-label.is-active {
+  color: #333;
+  font-weight: 700;
+}
+
+/* 隱藏原生 checkbox（未勾選 = −80日，勾選 = +80日） */
+.oa-shift-checkbox {
+  display: none;
+}
+
+/* 滑動開關外殼 */
+.oa-shift-track {
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: #3b82f6;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.25s;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* 滑動圓點 */
+.oa-shift-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.25s;
+}
+
+.oa-shift-checkbox:checked + .oa-shift-track {
+  background-color: #e67e22;
+}
+
+.oa-shift-checkbox:checked + .oa-shift-track::after {
+  transform: translateX(20px);
+}
+
+.oa-shift-checkbox:disabled + .oa-shift-track {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 天數輸入框（樣式對齊「提醒間隔」的秒數框） */
+.oa-shift-days {
+  width: 46px;
+  font-size: 13px;
+  text-align: center;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin-left: 4px;
+  outline: none;
+}
+
+.oa-shift-days:disabled {
+  background: #f0f0f0;
+  color: #999;
+}
+
+.oa-shift-unit {
+  font-size: 13px;
+  color: #555;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* 變更按鈕 */
+.oa-shift-btn {
+  font-size: 13px;
+  line-height: 1;
+  color: #fff;
+  background: #6c757d;
+  border: none;
+  border-radius: 12px;
+  padding: 5px 12px;
+  margin-left: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.oa-shift-btn:hover:not(:disabled) {
+  background: #5a6268;
+}
+
+.oa-shift-btn:disabled {
+  background: #adb5bd;
+  cursor: wait;
+}
+
+/* ── 每筆時間下方的處理結果標記 ── */
+.oa-shift-mark {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.oa-shift-mark.is-ok {
+  color: #15803d;
+}
+
+.oa-shift-mark.is-fail {
+  color: #dc2626;
+}
+
+/* ── 總結對話框 ── */
+.oa-shift-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.oa-shift-modal {
+  width: min(720px, calc(100vw - 32px));
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.oa-shift-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #333;
+}
+
+.oa-shift-modal-text {
+  width: 100%;
+  min-height: 220px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  tab-size: 14;
+  white-space: pre;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.oa-shift-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.oa-shift-modal-actions button {
+  font-size: 14px;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 16px;
+  cursor: pointer;
+  color: #fff;
+  background: #6c757d;
+}
+
+.oa-shift-modal-actions .oa-shift-copy {
+  background: #3b82f6;
+}

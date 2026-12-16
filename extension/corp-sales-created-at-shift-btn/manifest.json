@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "OA Corp Sales：創建時間 ±N日 批次變更按鈕",
+  "version": "1.0",
+  "description": "(corp-sales-created-at-shift-btn) 在銷售頁面右上角注入 −／+ 切換、天數輸入框與「變更」按鈕，一鍵將目前狀態分頁中可見名單的創建時間依輸入天數（預設 80）依序調整；−N日 後設為已報名，+N日（不得超過現在時間）後設為聯絡中，並於每筆時間下方標示處理結果",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://corp.orangeapple.co/marketing/sales*"
+      ],
+      "css": [
+        "style.css"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}
