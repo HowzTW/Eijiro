@@ -11,6 +11,8 @@
  *      並依是否為重複名單將兩列底色改為對應顏色
  *   3. 於該筆時間下方標示處理結果
  * 全部處理完後，先彈出可複製的純文字總結，10 秒後於右側背景開啟與原分頁相同網址的新分頁供核對。
+ * 另於每筆第一列時間下方注入「📅 改日期」按鈕，可個別以日期選擇器或 ±N 日修改創建時間（只改日期、不動狀態），
+ * 成功後於下方標示「✓ 已改為 …」。
  * 原分頁全程不重新整理。
  */
 
@@ -195,18 +197,20 @@
 
   // ───────────────────────── 標記與變色 ─────────────────────────
 
+  // 批次只清除自己的標記，保留單筆改日期的修改歷程（.oa-single-mark）
   function clearMarks(record) {
     const [first] = getRows(record);
     if (!first || !first.cells[0]) return;
-    first.cells[0].querySelectorAll('.oa-shift-mark').forEach(el => el.remove());
+    first.cells[0].querySelectorAll('.oa-shift-mark:not(.oa-single-mark)').forEach(el => el.remove());
   }
 
-  function addMark(record, text, ok) {
+  function addMark(record, text, ok, extraClass = '', title = '') {
     const [first] = getRows(record);
     if (!first || !first.cells[0]) return;
     const mark = document.createElement('span');
-    mark.className = `oa-shift-mark ${ok ? 'is-ok' : 'is-fail'}`;
+    mark.className = `oa-shift-mark ${ok ? 'is-ok' : 'is-fail'} ${extraClass}`.trim();
     mark.textContent = text;
+    if (title) mark.title = title;
     first.cells[0].appendChild(mark);
   }
 
@@ -373,6 +377,10 @@
 
   async function runBatch() {
     if (busy) return;
+    if (singleSaving) {
+      alert('單筆改日期儲存中，請稍候再按「變更」。');
+      return;
+    }
     commitDaysInput(); // 按下變更前再檢查一次天數輸入
     const mode = buildMode(isPlus, daysValue);
 
@@ -395,6 +403,7 @@
 
     const startedAt = formatNow(false); // 摘要行不含秒數
     const pageUrl = location.href;
+    closeSinglePanel();
     busy = true;
     setBusyUI(true, 0, records.length);
 
@@ -477,7 +486,7 @@
   // ───────────────────────── 總結對話框 ─────────────────────────
 
   // 顯示總結對話框，回傳標題元素供倒數更新
-  function showSummary(text) {
+  function showSummary(text, titleText = '處理完成') {
     document.querySelector('.oa-shift-modal-backdrop')?.remove();
 
     const backdrop = document.createElement('div');
@@ -488,7 +497,7 @@
 
     const title = document.createElement('div');
     title.className = 'oa-shift-modal-title';
-    title.textContent = '處理完成';
+    title.textContent = titleText;
 
     const textarea = document.createElement('textarea');
     textarea.className = 'oa-shift-modal-text';
@@ -529,6 +538,288 @@
     return title;
   }
 
+  // ───────────────────────── 單筆改日期 ─────────────────────────
+  //
+  // 每筆第一列時間下方的「📅 改日期」按鈕。打開面板時先讀取伺服器上的創建時間作為「目前」，
+  // 可用日期選擇器或 ±N 日換算新日期，只改日期（時分秒與時區不變）、不動狀態。
+  // 成功後不改原日期文字，而是在下方加「✓ 已改為 …」標記，保留修改歷程。
+
+  let singlePanel = null;   // 目前開啟的面板 { record, el, wrap }
+  let singleSaving = false; // 單筆送出中
+
+  const ymd = p => `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
+  // 與列表時間欄一致的顯示格式：YYYY-MM-DD hh:mi:ss（不含時區）
+  const formatDisplay = p => `${ymd(p)} ${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`;
+
+  function todayYmd() {
+    const n = new Date();
+    return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
+  }
+
+  // 為「潛在客戶名單」各狀態分頁的每筆名單注入按鈕（「預約撥打名單」不加）
+  function injectSingleButtons() {
+    const allStudents = document.getElementById('all_students');
+    if (!allStudents) return;
+    allStudents.querySelectorAll('.tab-pane-s tr.potential-student[data-id]').forEach(tr => {
+      const prev = tr.previousElementSibling;
+      if (prev && prev.dataset && prev.dataset.id === tr.dataset.id) return; // 只處理每筆的第一列
+      const cell = tr.cells[0];
+      if (!cell || cell.querySelector('.oa-single-wrap')) return;
+
+      const pane = tr.closest('.tab-pane-s');
+      const record = { id: tr.dataset.id, pane };
+
+      const wrap = document.createElement('div');
+      wrap.className = 'oa-single-wrap';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'oa-single-btn';
+      btn.textContent = '📅 改日期';
+      btn.disabled = busy;
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (singlePanel && singlePanel.wrap === wrap) {
+          closeSinglePanel();
+        } else {
+          openSinglePanel(record, wrap);
+        }
+      });
+      wrap.appendChild(btn);
+
+      // 放在日期時間文字的正下方、其他標記之前
+      const firstMark = cell.querySelector('.oa-shift-mark');
+      cell.insertBefore(wrap, firstMark || null);
+    });
+  }
+
+  function setSingleButtonsDisabled(disabled) {
+    document.querySelectorAll('.oa-single-btn').forEach(b => { b.disabled = disabled; });
+  }
+
+  function closeSinglePanel() {
+    if (!singlePanel || singleSaving) return;
+    singlePanel.el.remove();
+    singlePanel = null;
+  }
+
+  async function openSinglePanel(record, wrap) {
+    if (busy || singleSaving) return;
+    if (singlePanel) closeSinglePanel();
+
+    const panel = document.createElement('div');
+    panel.className = 'oa-single-panel';
+    panel.addEventListener('click', e => e.stopPropagation());
+    panel.textContent = '讀取中…';
+    wrap.appendChild(panel);
+    const state = { record, el: panel, wrap };
+    singlePanel = state;
+
+    const startedAt = formatNow(false);
+    let formInfo;
+    let base;
+    try {
+      formInfo = await loadEditForm(record.id);
+      base = parseCreatedAt(formInfo.rawCreatedAt);
+      if (!base) throw new Error(`無法解析創建時間「${formInfo.rawCreatedAt}」`);
+    } catch (e) {
+      console.error('[OA CreatedAtShift] 讀取創建時間失敗', e);
+      // 讀取期間面板已被使用者關閉（或改開別筆）就不再顯示結果
+      if (singlePanel !== state) return;
+      panel.remove();
+      singlePanel = null;
+      addMark(record, '✗ 修改失敗', false, 'oa-single-mark', e.message || '');
+      showSingleSummary(startedAt, record, {
+        ok: false,
+        shiftText: `失敗，${e.message || '無法讀取表單'}`,
+        originalAt: (formInfo && formInfo.rawCreatedAt) || '---',
+        newAt: '---',
+      });
+      return;
+    }
+    if (singlePanel !== state) return; // 讀取期間已被關閉或改開其他面板
+
+    buildSinglePanel(state, formInfo, base);
+  }
+
+  function buildSinglePanel(state, formInfo, base) {
+    const { record, el: panel } = state;
+    panel.textContent = '';
+
+    const row = (...children) => {
+      const div = document.createElement('div');
+      div.className = 'oa-single-row';
+      div.append(...children);
+      return div;
+    };
+    const text = t => {
+      const span = document.createElement('span');
+      span.textContent = t;
+      return span;
+    };
+
+    // 目前
+    const current = text(formatDisplay(base));
+    current.className = 'oa-single-current';
+
+    // 日期選擇器
+    const dateInput = document.createElement('input');
+    dateInput.type = 'date';
+    dateInput.className = 'oa-single-date';
+    dateInput.value = ymd(base);
+    dateInput.max = todayYmd();
+
+    // ±N 日
+    const minusBtn = document.createElement('button');
+    minusBtn.type = 'button';
+    minusBtn.className = 'oa-single-step';
+    minusBtn.textContent = MINUS;
+
+    const daysInput = document.createElement('input');
+    daysInput.type = 'text';
+    daysInput.inputMode = 'numeric';
+    daysInput.className = 'oa-shift-days';
+    daysInput.value = String(DEFAULT_DAYS);
+    daysInput.maxLength = 4;
+
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button';
+    plusBtn.className = 'oa-single-step';
+    plusBtn.textContent = '+';
+
+    // 將改為／錯誤訊息
+    const preview = document.createElement('div');
+    preview.className = 'oa-single-preview';
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'oa-single-ok';
+    okBtn.textContent = '確定';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'oa-single-cancel';
+    cancelBtn.textContent = '取消';
+
+    const commitDays = () => {
+      daysInput.value = String(normalizeDays(daysInput.value));
+      return parseInt(daysInput.value, 10);
+    };
+
+    // 依日期選擇器的值計算新的創建時間，回傳 { target } 或 { error }
+    const evaluate = () => {
+      const m = dateInput.value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return { error: '請選擇日期' };
+      const target = { ...base, y: +m[1], mo: +m[2], d: +m[3] };
+      if (ymd(target) === ymd(base)) return { error: '日期沒有變更' };
+      if (toEpoch(target) > Date.now()) return { error: '不能改成未來時間', target };
+      return { target };
+    };
+
+    const refresh = () => {
+      const r = evaluate();
+      preview.classList.toggle('is-error', !!r.error);
+      if (r.error) {
+        preview.textContent = r.target ? `${formatDisplay(r.target)}：${r.error}` : r.error;
+        okBtn.disabled = true;
+      } else {
+        preview.textContent = `將改為：${formatDisplay(r.target)}`;
+        okBtn.disabled = false;
+      }
+    };
+
+    const stepBy = sign => {
+      const days = commitDays();
+      dateInput.value = ymd(shiftDays(base, sign * days));
+      refresh();
+    };
+
+    dateInput.addEventListener('input', refresh);
+    dateInput.addEventListener('change', refresh);
+    daysInput.addEventListener('blur', commitDays);
+    daysInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitDays();
+      }
+    });
+    minusBtn.addEventListener('click', () => stepBy(-1));
+    plusBtn.addEventListener('click', () => stepBy(1));
+    cancelBtn.addEventListener('click', () => closeSinglePanel());
+
+    okBtn.addEventListener('click', async () => {
+      const r = evaluate(); // 送出前以當下時間再檢查一次
+      if (r.error) {
+        refresh();
+        return;
+      }
+      const startedAt = formatNow(false);
+      const newCreatedAt = formatCreatedAt(r.target);
+      singleSaving = true;
+      [dateInput, daysInput, minusBtn, plusBtn, okBtn, cancelBtn].forEach(c => { c.disabled = true; });
+      preview.classList.remove('is-error');
+      preview.textContent = '儲存中…';
+
+      let ok = true;
+      let reason = '';
+      try {
+        await submitEditForm(record.id, formInfo.form, formInfo.actionUrl, newCreatedAt);
+      } catch (e) {
+        ok = false;
+        reason = e.message || '';
+        console.error('[OA CreatedAtShift] 單筆改日期失敗', e);
+      }
+
+      singleSaving = false;
+      closeSinglePanel();
+      if (ok) {
+        addMark(record, `✓ 已改為 ${formatDisplay(r.target)}`, true, 'oa-single-mark');
+      } else {
+        addMark(record, '✗ 修改失敗', false, 'oa-single-mark', reason);
+      }
+      showSingleSummary(startedAt, record, {
+        ok,
+        shiftText: ok ? '成功' : `失敗，${reason || '無法送出表單'}`,
+        originalAt: formInfo.rawCreatedAt,
+        newAt: ok ? newCreatedAt : '---',
+      });
+    });
+
+    panel.append(
+      row(text('目前：'), current),
+      row(text('日期：'), dateInput),
+      row(text('或　　'), minusBtn, daysInput, text('日'), plusBtn),
+      preview,
+      row(okBtn, cancelBtn)
+    );
+    panel.lastElementChild.classList.add('oa-single-actions');
+    refresh();
+  }
+
+  /**
+   * 單筆改日期的總結，格式與批次相同（不倒數、不開新分頁）：
+   * 摘要行「YYYY-MM-DD hh:mi　單筆改日期　共 1 筆（成功 x、失敗 y）」，
+   * 明細「完成時間	電話	編號	成功／失敗，原因	狀態不變	原創建時間	新創建時間」
+   */
+  function showSingleSummary(startedAt, record, { ok, shiftText, originalAt, newAt }) {
+    const [first] = getRows(record);
+    const phone = first ? readPhone(first) : '-';
+    const lines = [
+      `${startedAt}　單筆改日期　共 1 筆（成功 ${ok ? 1 : 0}、失敗 ${ok ? 0 : 1}）`,
+      [formatNow(), phone, record.id, shiftText, '狀態不變', originalAt, newAt].join('\t'),
+    ];
+    showSummary(lines.join('\n'), '改日期完成');
+  }
+
+  // 點面板外或按 Esc 關閉面板（儲存中不關閉）
+  document.addEventListener('click', e => {
+    if (singlePanel && !singlePanel.wrap.contains(e.target)) closeSinglePanel();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSinglePanel();
+  });
+
   // ───────────────────────── 右上角 UI ─────────────────────────
 
   let ui = null;
@@ -541,6 +832,7 @@
   }
 
   function setBusyUI(isBusy, current = 0, total = 0) {
+    setSingleButtonsDisabled(isBusy); // 批次處理期間停用所有「改日期」按鈕
     if (!ui) return;
     ui.button.disabled = isBusy;
     ui.checkbox.disabled = isBusy;
@@ -652,10 +944,12 @@
       rafPending = false;
       injectWidget();
       positionWidget();
+      injectSingleButtons();
     });
   }
 
   injectWidget();
+  injectSingleButtons();
 
   // 「提醒間隔」可能較晚注入、Turbo 也可能替換 body，持續偵測
   new MutationObserver(scheduleRefresh).observe(document.documentElement, { childList: true, subtree: true });

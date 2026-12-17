@@ -199,3 +199,118 @@
 .oa-shift-modal-actions .oa-shift-copy {
   background: #3b82f6;
 }
+
+/* ── 單筆改日期：時間下方的按鈕與面板 ── */
+.oa-single-wrap {
+  position: relative;
+  margin-top: 4px;
+}
+
+.oa-single-btn {
+  font-size: 11px;
+  line-height: 1.2;
+  color: #555;
+  background: #fff;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.oa-single-btn:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.oa-single-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.oa-single-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1060;
+  width: 270px;
+  background: #fff;
+  color: #333;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  padding: 10px;
+  font-size: 13px;
+  font-weight: normal;
+  white-space: normal;
+}
+
+.oa-single-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+.oa-single-current {
+  font-weight: 700;
+}
+
+.oa-single-date {
+  font-size: 13px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+.oa-single-step {
+  width: 26px;
+  height: 24px;
+  font-size: 14px;
+  line-height: 1;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #f8f9fa;
+  cursor: pointer;
+}
+
+.oa-single-panel .oa-shift-days {
+  margin-left: 0;
+}
+
+.oa-single-preview {
+  margin: 2px 0 8px;
+  color: #15803d;
+  font-weight: 700;
+}
+
+.oa-single-preview.is-error {
+  color: #dc2626;
+}
+
+.oa-single-actions {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+
+.oa-single-actions button {
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 14px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.oa-single-ok {
+  background: #3b82f6;
+}
+
+.oa-single-ok:disabled {
+  background: #a5b4c8;
+  cursor: not-allowed;
+}
+
+.oa-single-cancel {
+  background: #6c757d;
+}
