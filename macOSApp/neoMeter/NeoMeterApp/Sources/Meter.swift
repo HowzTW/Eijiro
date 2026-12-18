@@ -1,4 +1,5 @@
 import Cocoa
+import ServiceManagement
 struct TaskInfo {
  let pid:Int32, name:String, cpu:Double, mb:Double
  var line:String { String(format:"%5.1f%%    %5.0f MB    ",cpu,mb)+name+"  ·  \(pid)" }
@@ -62,7 +63,7 @@ class Meter:NSObject, NSMenuDelegate {
   bar.button?.toolTip=memory+"\n"+advice
   headline.title=summary;detail.title=memory;diagnosis.title=advice
   if CommandLine.arguments.contains("--check") && valid {
-   print(summary,memory,advice,n,leader,hog,separator:" | ");menuNeedsUpdate(menu);print(menu.items.map{$0.title});exit(0)
+   print(summary,memory,advice,n,leader,hog,separator:" | ");menuNeedsUpdate(menu);print(menu.items.map{$0.title});print("loginEnabled", SMAppService.mainApp.status == .enabled);exit(0)
   }
  }
  func showAlert(){
@@ -110,8 +111,44 @@ class Meter:NSObject, NSMenuDelegate {
   item("打開活動監視器",m,#selector(monitor))
   m.addItem(.separator())
   item("持續高負載提醒",m,#selector(toggle)).state=alerts ? .on : .off
+  let login = SMAppService.mainApp.status
+  let loginItem = item("登入時自動啟動", m, #selector(toggleLogin))
+  loginItem.state = login == .enabled ? .on : .off
+  if login == .requiresApproval {
+   loginItem.title += "（需系統核准）"
+   item("取消登入項目註冊", m, #selector(removeLogin))
+  }
   item("色點代表記憶體壓力 · 排行重新展開時更新",m)
   item("結束 NeoMeter",m,#selector(stop))
+ }
+ @objc func toggleLogin() {
+  let service = SMAppService.mainApp
+  switch service.status {
+  case .enabled: removeLogin()
+  case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+  default:
+   do {
+    try service.register()
+    if service.status == .requiresApproval {
+     SMAppService.openSystemSettingsLoginItems()
+    }
+   } catch { loginError(error) }
+  }
+ }
+ @objc func removeLogin() {
+  do { try SMAppService.mainApp.unregister() }
+  catch { loginError(error) }
+ }
+ func loginError(_ error: Error) {
+  let alert = NSAlert()
+  alert.messageText = "無法變更 NeoMeter 登入項目"
+  alert.informativeText = error.localizedDescription
+  alert.addButton(withTitle: "好")
+  alert.addButton(withTitle: "打開登入項目設定")
+  NSApp.activate(ignoringOtherApps: true)
+  if alert.runModal() == .alertSecondButtonReturn {
+   SMAppService.openSystemSettingsLoginItems()
+  }
  }
  @objc func closeApp(_ sender:NSMenuItem){if let app=sender.representedObject as? NSRunningApplication,!app.isTerminated {_ = app.terminate()}}
  @objc func monitor(){if let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.ActivityMonitor"){NSWorkspace.shared.open(url)}}

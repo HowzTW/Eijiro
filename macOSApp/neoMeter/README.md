@@ -1,4 +1,4 @@
-# NeoMeter 1.0.0
+# NeoMeter 1.1.0
 
 輕量的 macOS 選單列效能監視器。每 5 秒更新 CPU、RAM 和記憶體壓力，保留最近 5 分鐘的取樣摘要。
 
@@ -13,6 +13,10 @@ open build/NeoMeter.app
 ```
 
 若已有 NeoMeter 在執行，先從選單結束舊版再開啟新版。要長期使用，可用 Finder 將 build 內的 NeoMeter.app 複製到個人「應用程式」資料夾（~/Applications）。編譯腳本只做本機簽章，不會自動安裝或設定登入啟動。
+
+## 登入時自動啟動
+
+請先從固定安裝位置（例如 ~/Applications）開啟 NeoMeter，再點選「登入時自動啟動」。打勾代表 macOS 已啟用，再點一次即可取消。若顯示「需系統核准」，點選該項以前往系統設定允許 NeoMeter，或選「取消登入項目註冊」。變更於下次登入生效，取消不會結束目前的 App。
 
 ## 使用方式
 
