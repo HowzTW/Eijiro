@@ -19,3 +19,7 @@ Swift AppKit 使用 NSStatusItem 和 NSMenu，透過 LSUIElement 隱藏 Dock 圖
 ## 資料與操作
 
 最近 300 秒的整體用量、換出速率及各項最高用量程序摘要僅存於記憶體。提醒偏好存於 UserDefaults。退出功能使用 NSRunningApplication.terminate()，排除 Finder 及非一般視窗 App。編譯產物和模組快取都放在 build/。
+
+## 系統維護
+
+沿用 5 秒取樣，檢查 ControlCenter 的路徑、使用者及啟動時間。確認後再次核對程序身分，僅向符合的 PID 傳送 SIGTERM。由 macOS 重啟，20 秒內未觀察到新程序則提示。提醒獨立於整體負載警示，預設 300 MiB 持續 60 秒，間隔超過 15 秒或低於門檻重新計時。每個程序冷卻 1 小時，重開 NeoMeter 或切換此提醒會重設計時。

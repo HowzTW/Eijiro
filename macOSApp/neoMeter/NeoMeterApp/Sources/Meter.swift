@@ -10,6 +10,9 @@ struct Point {
 func gb(_ b:UInt64)->String {String(format:"%.1f",Double(b)/1073741824)}
 func dot(_ p:Int32)->String {p==4 ? "🔴" : p==2 ? "🟡" : p==1 ? "🟢" : "⚪️"}
 class Meter:NSObject, NSMenuDelegate {
+ var center: CenterSample?
+ var reminder = MemoryReminder()
+ var restarting: UInt64?
  let bar=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
  let menu=NSMenu()
  var rows=[Row](repeating:Row(),count:4096), last=Stats(), prev=[Int32:(UInt64,UInt64)]()
@@ -59,22 +62,23 @@ class Meter:NSObject, NSMenuDelegate {
   else {advice="目前未見明顯 CPU 或記憶體瓶頸"}
   streak=valid && (mem || cpu>=90) ? streak+1 : 0
   if streak>=3 && alerts && date.timeIntervalSince(warned)>300 {warned=date;showAlert()}
+  updateCenter()
   bar.button?.title=(alerts && streak>=3 ? "⚠︎ " : "")+summary
   bar.button?.toolTip=memory+"\n"+advice
   headline.title=summary;detail.title=memory;diagnosis.title=advice
   if CommandLine.arguments.contains("--check") && valid {
-   print(summary,memory,advice,n,leader,hog,separator:" | ");menuNeedsUpdate(menu);print(menu.items.map{$0.title});print("loginEnabled", SMAppService.mainApp.status == .enabled);exit(0)
+   print(summary,memory,advice,n,leader,hog,separator:" | ");menuNeedsUpdate(menu);print(menu.items.map{$0.title});print("loginEnabled", SMAppService.mainApp.status == .enabled);checkMaintenance();exit(0)
   }
  }
- func showAlert(){
+ func showAlert(_ title:String = "持續高負載", _ message:String? = nil){
   guard let screen=bar.button?.window?.screen ?? NSScreen.main else{return}
   let f=screen.visibleFrame
   let panel=NSPanel(contentRect:NSRect(x:f.maxX-396,y:f.maxY-88,width:380,height:72),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
   panel.level = .floating;panel.ignoresMouseEvents=true;panel.hasShadow=true
-  let label=NSTextField(wrappingLabelWithString:"NeoMeter   ·   持續高負載\n"+advice)
+  let label=NSTextField(wrappingLabelWithString:"NeoMeter   ·   "+title+"\n"+(message ?? advice))
   label.frame=NSRect(x:14,y:6,width:352,height:56);panel.contentView?.addSubview(label)
-  banner=panel;panel.orderFrontRegardless()
-  DispatchQueue.main.asyncAfter(deadline:.now()+6){self.banner?.orderOut(nil);self.banner=nil}
+  banner?.orderOut(nil);banner=panel;panel.orderFrontRegardless()
+  DispatchQueue.main.asyncAfter(deadline:.now()+6){if self.banner === panel {panel.orderOut(nil);self.banner=nil}}
  }
  @discardableResult func item(_ title:String,_ parent:NSMenu,_ action:Selector?=nil)->NSMenuItem {
   let i=parent.addItem(withTitle:title,action:action,keyEquivalent:"");i.target=self;return i
@@ -110,6 +114,7 @@ class Meter:NSObject, NSMenuDelegate {
   }
   item("打開活動監視器",m,#selector(monitor))
   m.addItem(.separator())
+  addMaintenance(to: m)
   item("持續高負載提醒",m,#selector(toggle)).state=alerts ? .on : .off
   let login = SMAppService.mainApp.status
   let loginItem = item("登入時自動啟動", m, #selector(toggleLogin))
@@ -120,6 +125,19 @@ class Meter:NSObject, NSMenuDelegate {
   }
   item("色點代表記憶體壓力 · 排行重新展開時更新",m)
   item("結束 NeoMeter",m,#selector(stop))
+ }
+ func checkMaintenance() {
+  guard let c = center, let panel = menu.item(withTitle:"系統維護")?.submenu?.item(withTitle:"ControlCenter")?.submenu else {exit(2)}
+  print(c.task.pid, panel.items.map{$0.title})
+  precondition(panel.items.contains{$0.representedObject is CenterSample})
+  var test = MemoryReminder()
+  for i in 0...12 {precondition(test.due(300, at: Double(i*5)) == (i == 12))}
+  precondition(!test.due(300, at:65))
+  precondition(!test.due(299, at:70))
+  precondition(!test.due(310, at:4000))
+  for i in 1...12 {precondition(test.due(310, at:4000+Double(i*5)) == (i == 12))}
+  precondition(center_start(getpid()) == 0)
+  print("Maintenance checks passed")
  }
  @objc func toggleLogin() {
   let service = SMAppService.mainApp
@@ -155,8 +173,3 @@ class Meter:NSObject, NSMenuDelegate {
  @objc func toggle(){UserDefaults.standard.set(alerts,forKey:"mute")}
  @objc func stop(){NSApp.terminate(nil)}
 }
-let app=NSApplication.shared
-app.setActivationPolicy(.accessory)
-let meter=Meter()
-meter.start()
-app.run()

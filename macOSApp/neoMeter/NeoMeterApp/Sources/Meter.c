@@ -26,3 +26,17 @@ int sample(Stats *s,Row *r,int cap){
  if(!proc_name(ids[i],a->name,128))a->name[0]=0;
  }return j;
 }
+
+#include <unistd.h>
+#include <string.h>
+
+// Only accept the current user's Apple ControlCenter executable.
+uint64_t center_start(int pid) {
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    struct proc_bsdinfo info;
+    if (pid <= 1 || proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) != sizeof(info)
+        || info.pbi_uid != getuid() || proc_pidpath(pid, path, sizeof(path)) <= 0
+        || strcmp(path, "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter") != 0)
+        return 0;
+    return info.pbi_start_tvsec * 1000000ULL + info.pbi_start_tvusec;
+}
