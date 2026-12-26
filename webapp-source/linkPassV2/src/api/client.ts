@@ -19,9 +19,10 @@ export async function postApi<T>(
 
   const timeoutController = new AbortController()
   const timeoutId = window.setTimeout(() => timeoutController.abort(), 15_000)
-  const combinedSignal = signal
-    ? AbortSignal.any([signal, timeoutController.signal])
-    : timeoutController.signal
+  // 不使用 AbortSignal.any()：智慧電視等舊版瀏覽器不支援
+  const abortFromCaller = () => timeoutController.abort()
+  if (signal?.aborted) abortFromCaller()
+  else signal?.addEventListener('abort', abortFromCaller)
 
   try {
     const response = await fetch(apiUrl, {
@@ -29,7 +30,7 @@ export async function postApi<T>(
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(payload),
       redirect: 'follow',
-      signal: combinedSignal,
+      signal: timeoutController.signal,
     })
 
     if (!response.ok) {
@@ -47,5 +48,6 @@ export async function postApi<T>(
     throw new LinkPassApiError('無法連接 LinkPass API，請檢查網路後重試', 'NETWORK_ERROR')
   } finally {
     window.clearTimeout(timeoutId)
+    signal?.removeEventListener('abort', abortFromCaller)
   }
 }
